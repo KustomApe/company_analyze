@@ -1,7 +1,7 @@
 import argparse
 from pathlib import Path
 
-from . import db, edinet, nta, procurement
+from . import db, edinet, gbiz, nta, procurement
 
 
 def main() -> None:
@@ -26,6 +26,13 @@ def main() -> None:
     ed_sub = p_ed.add_subparsers(dest="ed_cmd", required=True)
     ed_sub.add_parser("codes", help="EDINET コードリスト（上場区分・証券コード）を取り込む")
 
+    p_gbiz = sub.add_parser("gbiz", help="gBizINFO 一括ダウンロード（要 GBIZ_API_TOKEN）")
+    p_gbiz.add_argument(
+        "datasets", nargs="*", choices=[[]] + list(gbiz.DATASETS), metavar="DATASET",
+        help="取り込む種類（省略時は全種類）: " + ", ".join(f"{k}={v}" for k, v in gbiz.DATASETS.items()),
+    )
+    p_gbiz.add_argument("--force", action="store_true", help="取り込み済みでも再取り込みする")
+
     sub.add_parser("daily", help="日次更新をまとめて実行（法人番号差分・落札差分・EDINET コード）")
 
     args = p.parse_args()
@@ -41,6 +48,8 @@ def main() -> None:
         procurement.sync_full() if args.proc_cmd == "full" else procurement.sync_diff()
     elif args.cmd == "edinet":
         edinet.sync_codelist()
+    elif args.cmd == "gbiz":
+        gbiz.sync(args.datasets or None, force=args.force)
     elif args.cmd == "daily":
         nta.sync_diffs()
         procurement.sync_diff()
