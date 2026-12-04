@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>企業データベース</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" data-link>企業データベース</a>
+    <nav class="nav">
+      <a href="/subsidies" data-link>補助金を探す</a>
+      <a href="/subsidies/guide" data-link>申請ガイド</a>
+    </nav>
+    <form class="topsearch" id="topsearch" role="search">
+      <input type="search" name="q" placeholder="会社名・法人番号・証券コード" autocomplete="off" aria-label="検索">
+    </form>
+  </header>
+  <main id="app"></main>
+  <footer class="footer">
+    出典: 国税庁法人番号公表サイト、gBizINFO（経済産業省）、EDINET（金融庁）、調達ポータル（デジタル庁）、jGrants（デジタル庁）。各データは公共データ利用規約（PDL1.0）等に基づき加工して表示しています。ローカル開発用。
+  </footer>
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>

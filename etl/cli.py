@@ -2,7 +2,7 @@ import argparse
 from datetime import date
 from pathlib import Path
 
-from . import db, edinet, gbiz, nta, procurement
+from . import db, edinet, gbiz, jgrants, nta, procurement
 
 
 EDINET_FACT_TYPES = ["120", "130", "030", "040"]
@@ -47,7 +47,16 @@ def main() -> None:
     )
     p_gbiz.add_argument("--force", action="store_true", help="取り込み済みでも再取り込みする")
 
-    sub.add_parser("daily", help="日次更新をまとめて実行（法人番号差分・落札差分・EDINET コード・書類一覧・XBRL）")
+    p_jg = sub.add_parser("jgrants", help="jGrants 補助金情報（一覧と、受付中・直近1年の詳細）")
+    p_jg.add_argument("--days-back", type=int, default=365, help="受付終了から何日前までの詳細を取るか")
+    p_jg.add_argument("--limit", type=int, help="詳細を取る件数の上限（試験用）")
+
+    p_ai = sub.add_parser("jgrants-ai", help="公募要領を Claude で要約する（要 ANTHROPIC_API_KEY。1件あたり数十〜百円程度かかる）")
+    p_ai.add_argument("ids", nargs="*", help="要約する補助金ID（省略時は受付中で未要約のものを締切順に）")
+    p_ai.add_argument("--limit", type=int, default=5, help="ID 省略時に要約する件数（既定 5）")
+    p_ai.add_argument("--include-closed", action="store_true", help="受付終了分も対象にする")
+
+    sub.add_parser("daily", help="日次更新をまとめて実行（法人番号差分・落札差分・EDINET・jGrants）")
 
     args = p.parse_args()
     if args.cmd == "migrate":
@@ -69,12 +78,19 @@ def main() -> None:
             edinet.sync_facts(args.types.split(","), args.since, args.limit)
     elif args.cmd == "gbiz":
         gbiz.sync(args.datasets or None, force=args.force)
+    elif args.cmd == "jgrants":
+        jgrants.sync(days_back=args.days_back, limit=args.limit)
+    elif args.cmd == "jgrants-ai":
+        from . import subsidy_ai
+
+        subsidy_ai.summarize_many(args.ids or None, limit=args.limit, open_only=not args.include_closed)
     elif args.cmd == "daily":
         nta.sync_diffs()
         procurement.sync_diff()
         edinet.sync_codelist()
         edinet.sync_documents()
         edinet.sync_facts(EDINET_FACT_TYPES)
+        jgrants.sync()
 
 
 if __name__ == "__main__":

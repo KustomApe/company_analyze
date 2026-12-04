@@ -345,3 +345,14 @@ def load(dataset: str, zip_path: Path, force: bool = False) -> None:
 def sync(datasets: list[str] | None = None, force: bool = False) -> None:
     for name in datasets or list(DATASETS):
         load(name, download(name), force=force)
+    if datasets is None or {"Hojokinjoho", "Kihonjoho"} & set(datasets):
+        refresh_subsidy_stats()
+
+
+def refresh_subsidy_stats() -> None:
+    """補助金の制度別集計（マテリアライズドビュー）を作り直す。"""
+    with connect() as conn:
+        conn.execute("refresh materialized view subsidy_program_segments")
+        conn.execute("refresh materialized view subsidy_programs")
+        conn.commit()
+    print("補助金の制度別集計を更新しました")

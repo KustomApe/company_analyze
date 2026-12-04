@@ -29,6 +29,8 @@ uv run etl migrate          # DB 作成とスキーマ適用
 | `uv run etl edinet docs [--since 日付]` | EDINET の提出書類一覧を日ごとに取得する（要 `EDINET_API_KEY`。初回は365日前から、以降は前回の続き） |
 | `uv run etl edinet facts [--types 120,130,030,040]` | 有報・訂正有報・届出書・訂正届出書の XBRL（CSV 版）を取り込み、主要指標・役員・関係会社などを作る（未取り込みの書類だけ。1書類1〜2秒） |
 | `uv run etl gbiz [種類...]` | gBizINFO の一括ダウンロードを取り込む（要 `GBIZ_API_TOKEN`。省略時は全9種類、全件入れ替え。ダウンロード約2分 + 取り込み約5分） |
+| `uv run etl jgrants` | jGrants の補助金一覧（受付終了分を含む）と、受付中・終了後1年以内の詳細・公募要領を取り込む |
+| `uv run etl jgrants-ai [ID...] [--limit N]` | 公募要領（PDF）を Claude（Opus 5.5）で読み、審査項目・加点項目・対象経費・採択のポイントを要約して保存（要 Anthropic API の認証。1件あたり数十〜百数十円） |
 | `uv run etl daily` | 日次更新をまとめて実行（法人番号差分・落札差分・EDINET コード・EDINET 書類一覧と XBRL） |
 
 初回は `migrate` → `nta full` → `procurement full` → `edinet codes` → `gbiz` → `edinet docs` → `edinet facts` の順に実行し、以降は `daily` を毎日（少なくとも月1回）実行してください。法人番号の差分は直近40営業日分しか公開されないため、間が空いたら `nta full` からやり直します。gBizINFO は全件スナップショットなので、`gbiz` を週1〜月1回程度実行すれば十分です。
@@ -41,8 +43,23 @@ uv run etl migrate          # DB 作成とスキーマ適用
 | `DATA_DIR` | ダウンロードの保存先（既定 `./data`） |
 | `GBIZ_API_TOKEN` | gBizINFO のアクセストークン（`etl gbiz` に必要） |
 | `EDINET_API_KEY` | EDINET API v2 のキー（`etl edinet docs` / `facts` に必要） |
+| `ANTHROPIC_API_KEY` | 公募要領の AI 要約に使う Claude API のキー（`ant auth login` 済みなら不要） |
 
 ダウンロードしたファイルは `data/raw/` に保存されます（git 管理外）。取り込み結果は `ingest_runs` テーブルで確認できます。
+
+## 検索画面（ローカル Web）
+
+```sh
+uv run web   # http://127.0.0.1:8000
+```
+
+- 会社名（部分一致。2文字以下は前方一致）、法人番号（13桁）、証券コード（4桁）、ひらがな・カタカナの読みで検索できる
+- 都道府県・上場企業のみ・閉鎖法人を含む、で絞り込める
+- 企業ページ: 基本情報、5期分の業績（連結/個別）、役員と略歴、有報の記載（事業の内容・沿革・関係会社・従業員・大株主）、落札実績、補助金、届出・認定、表彰、特許・意匠・商標、職場情報、事業所、EDINET 提出書類、法人番号の変更履歴
+- 補助金を探す（`/subsidies`）: jGrants の補助金を受付状況・利用目的・キーワードで探し、自社（法人番号で選択）の所在地・従業員数・業種と照合する。詳細ページに照合結果、申請までのチェックリスト、公募要領・様式のファイル、gBizINFO の過去の交付実績、採択のコツを表示。企業ページにも「いま申請できそうな補助金」と「同業・同地域の法人がよく受けている補助金」を表示
+- 公募要領の AI 要約: 補助金の詳細ページのボタンから作成（保存して次回から再利用）。対象者・対象経費・補助率・日程・審査項目・加点項目・必要書類・この補助金で採択されるためのポイント・注意点を表示
+- 申請ガイド（`/subsidies/guide`）: 申請から受け取りまでの流れ、採択のコツ、よくあるつまずき、相談先
+- 構成: FastAPI（`web/server.py`, `web/subsidies.py`）＋ビルド不要の素の HTML/JS（`web/static/`）
 
 ## テーブル
 
@@ -66,6 +83,9 @@ uv run etl migrate          # DB 作成とスキーマ適用
 | `edinet_key_metrics` | 書類ごと・5期分の主要指標（売上・経常利益・純利益・総資産・純資産・営業CF・ROE・従業員数など、連結/個別別） |
 | `edinet_latest_financials` | 法人ごとの最新期の主要指標（連結優先） |
 | `edinet_officers` | 役員一覧（氏名・役職・生年月日・任期・所有株式数） |
+| `jgrants_subsidies` | jGrants の補助金（対象地域・業種・従業員数・補助率・上限額・受付期間・本文・公募要領ファイル） |
+| `subsidy_program_segments` / `subsidy_programs` | gBizINFO の補助金交付実績を制度名・業種・都道府県ごとに集計したマテリアライズドビュー |
+| `jgrants_ai_summaries` | 公募要領の AI 要約（Claude の構造化出力、モデル名・トークン数つき） |
 | `company_overview` | 法人ごとの集約ビュー（基本情報 + gBizINFO + 上場情報 + EDINET 最新期の指標 + 落札実績・知財・補助金などの件数） |
 | `code_*` | 法人種別・処理区分・閉鎖事由のコード表 |
 | `ingest_runs` | 取り込みの実行ログ |
@@ -109,7 +129,11 @@ select * from company_overview where corporate_number = '1180301018771';
 - [ ] 調達データの府省コード・入札方式コードのコード表を整備する
 - [ ] 社名検索の精度向上（旧社名・異体字・カナ検索、「もしかして」候補）
 - [ ] `etl daily` の定期実行（launchd / cron）と失敗時の通知
-- [ ] 検索 API / Web 画面（Next.js）と MCP サーバーの試作
+- [x] 検索 API / Web 画面の試作（FastAPI + 素の JS、`uv run web`）
+- [x] 補助金: 公募要領（PDF）を読み込み、審査項目・加点項目・対象経費を要約して表示する（Claude）
+- [ ] 補助金: 受付中の全件をまとめて要約する場合は Message Batches API（半額）に切り替える
+- [ ] 補助金: 自治体（都道府県・市区町村）独自の補助金を追加する（jGrants 未掲載分）
+- [ ] 本番向け Web 画面（Next.js）と MCP サーバー
 
 ## 出典
 
@@ -118,4 +142,5 @@ select * from company_overview where corporate_number = '1180301018771';
 - 国税庁法人番号公表サイト（公共データ利用規約 第1.0版）
 - gBizINFO（経済産業省）。各レコードの元の出典は `source` 列（年金機構、特許庁、EDINET、各府省など）
 - 調達ポータル 落札実績オープンデータ（デジタル庁）
+- jGrants（デジタル庁）: 補助金情報
 - EDINET（金融庁）: コードリスト、提出書類一覧、XBRL
