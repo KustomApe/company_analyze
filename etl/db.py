@@ -65,3 +65,22 @@ def finish_run(conn, run_id: int, rows: int, status: str = "done", note: str | N
         (rows, status, note, run_id),
     )
     conn.commit()
+
+
+def drop_secondary_indexes(cur, table: str) -> list[str]:
+    """主キー以外の索引を外し、作り直すための DDL を返す（大量投入の高速化用）。"""
+    rows = cur.execute(
+        "select i.indexname, i.indexdef from pg_indexes i "
+        "join pg_class c on c.relname = i.indexname join pg_index x on x.indexrelid = c.oid "
+        "where i.tablename = %s and not x.indisprimary",
+        (table,),
+    ).fetchall()
+    for name, _ in rows:
+        cur.execute(f'drop index "{name}"')
+    return [ddl for _, ddl in rows]
+
+
+def recreate_indexes(cur, ddls: list[str]) -> None:
+    cur.execute("set local maintenance_work_mem = '1GB'")
+    for ddl in ddls:
+        cur.execute(ddl)
