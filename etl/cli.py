@@ -1,7 +1,11 @@
 import argparse
+from datetime import date
 from pathlib import Path
 
 from . import db, edinet, gbiz, nta, procurement
+
+
+EDINET_FACT_TYPES = ["120", "130", "030", "040"]
 
 
 def main() -> None:
@@ -25,6 +29,16 @@ def main() -> None:
     p_ed = sub.add_parser("edinet", help="EDINET")
     ed_sub = p_ed.add_subparsers(dest="ed_cmd", required=True)
     ed_sub.add_parser("codes", help="EDINET コードリスト（上場区分・証券コード）を取り込む")
+    p_docs = ed_sub.add_parser("docs", help="提出書類一覧を取得する（要 EDINET_API_KEY）")
+    p_docs.add_argument("--since", type=date.fromisoformat, help="開始日（省略時は前回の続き、初回は365日前）")
+    p_docs.add_argument("--until", type=date.fromisoformat, help="終了日（省略時は今日）")
+    p_facts = ed_sub.add_parser("facts", help="書類の XBRL（CSV 版）を取り込む（要 EDINET_API_KEY）")
+    p_facts.add_argument(
+        "--types", default=",".join(EDINET_FACT_TYPES),
+        help="書類種別コード（既定: 120 有報, 130 訂正有報, 030 届出書, 040 訂正届出書）",
+    )
+    p_facts.add_argument("--since", type=date.fromisoformat, help="この日以降に提出された書類だけ")
+    p_facts.add_argument("--limit", type=int, help="最大件数（お試し用）")
 
     p_gbiz = sub.add_parser("gbiz", help="gBizINFO 一括ダウンロード（要 GBIZ_API_TOKEN）")
     p_gbiz.add_argument(
@@ -33,7 +47,7 @@ def main() -> None:
     )
     p_gbiz.add_argument("--force", action="store_true", help="取り込み済みでも再取り込みする")
 
-    sub.add_parser("daily", help="日次更新をまとめて実行（法人番号差分・落札差分・EDINET コード）")
+    sub.add_parser("daily", help="日次更新をまとめて実行（法人番号差分・落札差分・EDINET コード・書類一覧・XBRL）")
 
     args = p.parse_args()
     if args.cmd == "migrate":
@@ -47,13 +61,20 @@ def main() -> None:
     elif args.cmd == "procurement":
         procurement.sync_full() if args.proc_cmd == "full" else procurement.sync_diff()
     elif args.cmd == "edinet":
-        edinet.sync_codelist()
+        if args.ed_cmd == "codes":
+            edinet.sync_codelist()
+        elif args.ed_cmd == "docs":
+            edinet.sync_documents(args.since, args.until)
+        elif args.ed_cmd == "facts":
+            edinet.sync_facts(args.types.split(","), args.since, args.limit)
     elif args.cmd == "gbiz":
         gbiz.sync(args.datasets or None, force=args.force)
     elif args.cmd == "daily":
         nta.sync_diffs()
         procurement.sync_diff()
         edinet.sync_codelist()
+        edinet.sync_documents()
+        edinet.sync_facts(EDINET_FACT_TYPES)
 
 
 if __name__ == "__main__":
