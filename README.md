@@ -26,10 +26,12 @@ uv run etl migrate          # DB 作成とスキーマ適用
 | `uv run etl procurement full` | 調達ポータルの落札実績（2013年〜の年別全件）を取り込む（約1分） |
 | `uv run etl procurement diff` | 落札実績の日次差分（公開中のもの）を取り込む |
 | `uv run etl edinet codes` | EDINET コードリスト（上場区分・証券コード・業種）を全件入れ替えで取り込む |
+| `uv run etl edinet docs [--since 日付]` | EDINET の提出書類一覧を日ごとに取得する（要 `EDINET_API_KEY`。初回は365日前から、以降は前回の続き） |
+| `uv run etl edinet facts [--types 120,130,030,040]` | 有報・訂正有報・届出書・訂正届出書の XBRL（CSV 版）を取り込み、主要指標・役員・関係会社などを作る（未取り込みの書類だけ。1書類1〜2秒） |
 | `uv run etl gbiz [種類...]` | gBizINFO の一括ダウンロードを取り込む（要 `GBIZ_API_TOKEN`。省略時は全9種類、全件入れ替え。ダウンロード約2分 + 取り込み約5分） |
-| `uv run etl daily` | 日次更新をまとめて実行（法人番号差分・落札差分・EDINET コード） |
+| `uv run etl daily` | 日次更新をまとめて実行（法人番号差分・落札差分・EDINET コード・EDINET 書類一覧と XBRL） |
 
-初回は `migrate` → `nta full` → `procurement full` → `edinet codes` → `gbiz` の順に実行し、以降は `daily` を毎日（少なくとも月1回）実行してください。法人番号の差分は直近40営業日分しか公開されないため、間が空いたら `nta full` からやり直します。gBizINFO は全件スナップショットなので、`gbiz` を週1〜月1回程度実行すれば十分です。
+初回は `migrate` → `nta full` → `procurement full` → `edinet codes` → `gbiz` → `edinet docs` → `edinet facts` の順に実行し、以降は `daily` を毎日（少なくとも月1回）実行してください。法人番号の差分は直近40営業日分しか公開されないため、間が空いたら `nta full` からやり直します。gBizINFO は全件スナップショットなので、`gbiz` を週1〜月1回程度実行すれば十分です。
 
 ### 環境変数（`.env`）
 
@@ -38,6 +40,7 @@ uv run etl migrate          # DB 作成とスキーマ適用
 | `DATABASE_URL` | 接続先（既定 `postgresql:///company_analyze`） |
 | `DATA_DIR` | ダウンロードの保存先（既定 `./data`） |
 | `GBIZ_API_TOKEN` | gBizINFO のアクセストークン（`etl gbiz` に必要） |
+| `EDINET_API_KEY` | EDINET API v2 のキー（`etl edinet docs` / `facts` に必要） |
 
 ダウンロードしたファイルは `data/raw/` に保存されます（git 管理外）。取り込み結果は `ingest_runs` テーブルで確認できます。
 
@@ -57,7 +60,13 @@ uv run etl migrate          # DB 作成とスキーマ適用
 | `gbiz_patents` | 特許・意匠・商標（分類・出願日・名称） |
 | `gbiz_financials` | 財務（有価証券報告書の5期分。`periods_ago` = 何期前か） |
 | `gbiz_workplace` | 職場情報（平均勤続年数・女性管理職・育休など） |
-| `company_overview` | 法人ごとの集約ビュー（基本情報 + gBizINFO + 上場情報 + 落札実績・知財・補助金などの件数） |
+| `edinet_documents` | EDINET の提出書類一覧（有報・臨時報告書・大量保有報告書など全種類） |
+| `edinet_facts` / `edinet_elements` | 書類の XBRL の値（テキストブロック以外）と要素名の日本語ラベル |
+| `edinet_text_blocks` | 主要なテキストブロック（関係会社の状況・沿革・事業の内容・大株主・従業員・役員の略歴） |
+| `edinet_key_metrics` | 書類ごと・5期分の主要指標（売上・経常利益・純利益・総資産・純資産・営業CF・ROE・従業員数など、連結/個別別） |
+| `edinet_latest_financials` | 法人ごとの最新期の主要指標（連結優先） |
+| `edinet_officers` | 役員一覧（氏名・役職・生年月日・任期・所有株式数） |
+| `company_overview` | 法人ごとの集約ビュー（基本情報 + gBizINFO + 上場情報 + EDINET 最新期の指標 + 落札実績・知財・補助金などの件数） |
 | `code_*` | 法人種別・処理区分・閉鎖事由のコード表 |
 | `ingest_runs` | 取り込みの実行ログ |
 
@@ -84,8 +93,11 @@ select * from company_overview where corporate_number = '1180301018771';
 - [x] **gBizINFO アクセストークンを取得する** → `.env` に `GBIZ_API_TOKEN` を設定
 - [x] **gBizINFO の取り込み**（`etl gbiz`）: 基本 / 事業所 / 届出・認定 / 表彰 / 補助金 / 調達 / 特許 / 財務 / 職場情報
 - [ ] gBizINFO の「法人情報（一括）」「決算情報」（zip 形式）の中身を調べ、必要なら取り込む
-- [ ] **EDINET API キーを取得する**（EDINET API 利用登録、多要素認証あり）→ `.env` に `EDINET_API_KEY` を設定
-- [ ] **EDINET 書類の取り込み**（`etl edinet docs`）: 有価証券報告書の財務（XBRL）・役員・関係会社、有価証券届出書（IPO）
+- [x] **EDINET API キーを取得する** → `.env` に `EDINET_API_KEY` を設定
+- [x] **EDINET 書類の取り込み**（`etl edinet docs` / `facts`）: 有報・届出書の XBRL、主要指標5期分、役員、関係会社などのテキスト
+- [ ] 関係会社の状況（テキストブロックの HTML 表）を解析して、親子・関連会社を法人番号に名寄せする
+- [ ] 大量保有報告書・臨時報告書・公開買付届出書から、株主異動や組織再編のイベントを作る
+- [ ] EDINET の書類一覧を10年分（API で取得できる範囲）までさかのぼる
 
 ### 登録不要で追加できるデータ
 - [x] 社会保険被保険者数（gBizINFO の事業所情報に年金機構データが含まれていた）
@@ -106,4 +118,4 @@ select * from company_overview where corporate_number = '1180301018771';
 - 国税庁法人番号公表サイト（公共データ利用規約 第1.0版）
 - gBizINFO（経済産業省）。各レコードの元の出典は `source` 列（年金機構、特許庁、EDINET、各府省など）
 - 調達ポータル 落札実績オープンデータ（デジタル庁）
-- EDINET コードリスト（金融庁）
+- EDINET（金融庁）: コードリスト、提出書類一覧、XBRL
