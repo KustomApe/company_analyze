@@ -4,6 +4,7 @@ const app = document.getElementById("app");
 import { PREFS, esc, num, fmtInt, fmtDate, safeUrl, fmtYen, fmtMillion, fmtPct, api, navigate } from "./util.js";
 import { renderSubsidies, renderSubsidy, renderGuide, renderCompanySubsidies } from "./subsidies.js";
 import { renderWatchlist, wireWatchButton, updateWatchBadge } from "./watchlist.js";
+import { renderCompare, renderPeers } from "./compare.js";
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-link]");
@@ -29,11 +30,12 @@ function route() {
   document.body.classList.toggle("home", path === "/" && !params.get("q"));
   document.querySelectorAll(".nav a").forEach((a) => {
     const h = a.getAttribute("href");
-    a.classList.toggle("active", h === "/subsidies/guide" ? path === h : h === "/watchlist" ? path === h : path.startsWith("/subsidies") && path !== "/subsidies/guide");
+    a.classList.toggle("active", h === "/subsidies" ? path.startsWith("/subsidies") && path !== "/subsidies/guide" : path === h);
   });
   window.scrollTo(0, 0);
   updateWatchBadge();
   if (path === "/watchlist") return renderWatchlist(app);
+  if (path === "/compare") return renderCompare(app, params);
   if (m) return renderCompany(m[1]);
   if (path === "/subsidies/guide") return renderGuide(app);
   const sm = path.match(/^\/subsidies\/([A-Za-z0-9]+)$/);
@@ -175,6 +177,7 @@ async function renderCompany(cn) {
   if (ed.metrics.length) add("financials", "業績推移", financialsHtml(ed.metrics), `${esc(ed.report.description || "")} ／ 単位: 百万円`);
   else if (d.gbiz_financials.length) add("financials", "業績推移", gbizFinancialsHtml(d.gbiz_financials), "gBizINFO 財務情報 ／ 単位: 百万円");
 
+  add("peers", "同業他社", `<div id="peers-body" class="hint">読み込み中…</div>`, "規模の近い同業の会社と比べる");
   add("subsidy-match", "補助金を探す", `<div id="subsidy-match-body" class="loading" style="padding:8px;text-align:left">読み込み中…</div>`);
 
   // 役員
@@ -255,6 +258,7 @@ async function renderCompany(cn) {
   }));
   wireFinancials(ed.metrics);
   wireWatchButton(document.getElementById("watch"), c.corporate_number);
+  renderPeers(document.getElementById("peers-body"), c.corporate_number);
   renderCompanySubsidies(document.getElementById("subsidy-match-body"), c);
 }
 
