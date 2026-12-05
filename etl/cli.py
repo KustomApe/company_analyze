@@ -56,6 +56,9 @@ def main() -> None:
     p_ai.add_argument("--limit", type=int, default=5, help="ID 省略時に要約する件数（既定 5）")
     p_ai.add_argument("--include-closed", action="store_true", help="受付終了分も対象にする")
 
+    p_w = sub.add_parser("watch", help="ウォッチリストの会社に起きた出来事（変更・開示・業績悪化）を表示する")
+    p_w.add_argument("--days", type=int, default=7, help="さかのぼる日数（既定 7）")
+
     sub.add_parser("daily", help="日次更新をまとめて実行（法人番号差分・落札差分・EDINET・jGrants）")
 
     args = p.parse_args()
@@ -84,6 +87,10 @@ def main() -> None:
         from . import subsidy_ai
 
         subsidy_ai.summarize_many(args.ids or None, limit=args.limit, open_only=not args.include_closed)
+    elif args.cmd == "watch":
+        from . import watchlist
+
+        watchlist.digest(args.days)
     elif args.cmd == "daily":
         nta.sync_diffs()
         procurement.sync_diff()
@@ -91,6 +98,10 @@ def main() -> None:
         edinet.sync_documents()
         edinet.sync_facts(EDINET_FACT_TYPES)
         jgrants.sync()
+        from . import watchlist
+
+        print()
+        watchlist.digest(days=3)
 
 
 if __name__ == "__main__":
