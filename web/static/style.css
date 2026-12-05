@@ -270,3 +270,35 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .w-note { width: 100%; margin-top: 6px; padding: 5px 8px; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
 .w-note.saved { border-color: var(--good); }
 @media (max-width: 600px) { .w-ev { grid-template-columns: 1fr; gap: 2px; } }
+
+/* 企業を比べる */
+.cmp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.cmp-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--c); font-size: 14px; }
+.cmp-chip button { border: 0; background: transparent; padding: 0 6px; color: var(--muted); font-size: 16px; }
+.cmp-picker { width: 280px; }
+.cmp-table { min-width: 640px; width: 100%; table-layout: fixed; }
+.cmp-table col.lbl { width: 150px; }
+.cmp-table th, .cmp-table td { vertical-align: top; }
+.cmp-table thead th { border-top: 4px solid var(--c); text-align: left; white-space: normal; }
+.cmp-table thead th small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.cmp-table tbody th { font-weight: 500; color: var(--muted); }
+.cmp-table td { overflow-wrap: anywhere; }
+.cmp-table td { font-variant-numeric: tabular-nums; }
+.cmp-table td small { display: block; color: var(--muted); font-size: 12px; }
+.cmp-table td.best { font-weight: 700; color: var(--accent); }
+.cmp-table td.neg { color: var(--bad); }
+.cmp-group th { padding-top: 16px; color: var(--text) !important; font-weight: 700 !important; border-bottom: 2px solid var(--line); }
+.cmp-barline { display: block; height: 4px; border-radius: 2px; margin-top: 4px; opacity: .75; }
+.cmp-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 4px; font-size: 13px; }
+.cmp-legend i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.cmp-fig { position: relative; height: 280px; }
+.cmp-fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cmp-fig text { font-size: 12px; fill: var(--muted); }
+a.btn { display: inline-block; padding: 6px 14px; border: 1px solid var(--accent); border-radius: 8px; }
+@media (max-width: 760px) {
+  .topbar { flex-wrap: wrap; row-gap: 8px; }
+  .nav { order: 3; width: 100%; overflow-x: auto; }
+  .topsearch { max-width: none; }
+}
+main { min-width: 0; }
+.cmp-picker { max-width: 100%; }
