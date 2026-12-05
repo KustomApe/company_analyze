@@ -59,6 +59,12 @@ def main() -> None:
     p_w = sub.add_parser("watch", help="ウォッチリストの会社に起きた出来事（変更・開示・業績悪化）を表示する")
     p_w.add_argument("--days", type=int, default=7, help="さかのぼる日数（既定 7）")
 
+    p_fx = sub.add_parser("export-fx", help="fx_invester に渡す、株の銘柄の公開買付・大量保有報告の JSON を書き出す")
+    p_fx.add_argument("--stocks", type=Path, help="fx_invester の deploy/stocks.json（日本の個別株を拾う）")
+    p_fx.add_argument("--codes", help="銘柄コードをカンマ区切りで（例: 7203_JP,6758_JP）。--stocks と併用可")
+    p_fx.add_argument("--out", type=Path, required=True, help="書き出し先（fx_invester の deploy/corp_events.json）")
+    p_fx.add_argument("--days", type=int, default=400, help="さかのぼる日数（既定 400）")
+
     sub.add_parser("daily", help="日次更新をまとめて実行（法人番号差分・落札差分・EDINET・jGrants）")
 
     args = p.parse_args()
@@ -91,6 +97,14 @@ def main() -> None:
         from . import watchlist
 
         watchlist.digest(args.days)
+    elif args.cmd == "export-fx":
+        from . import export_fx
+
+        codes = export_fx.codes_from_stocks(args.stocks) if args.stocks else []
+        codes += [c.strip() for c in (args.codes or "").split(",") if c.strip() and c.strip() not in codes]
+        if not codes:
+            p.error("export-fx: --stocks か --codes で銘柄を指定してください")
+        export_fx.export(args.out, codes, args.days)
     elif args.cmd == "daily":
         nta.sync_diffs()
         procurement.sync_diff()
