@@ -32,6 +32,7 @@ uv run etl migrate          # DB 作成とスキーマ適用
 | `uv run etl jgrants` | jGrants の補助金一覧（受付終了分を含む）と、受付中・終了後1年以内の詳細・公募要領を取り込む |
 | `uv run etl watch [--days N]` | ウォッチリストの会社に起きた出来事（商号・所在地の変更、閉鎖・合併、開示書類、他社の大量保有報告・公開買付、業績悪化）を表示（`etl daily` の最後にも直近3日分を表示） |
 | `uv run etl jgrants-ai [ID...] [--limit N]` | 公募要領（PDF）を Claude（Opus 5.5）で読み、審査項目・加点項目・対象経費・採択のポイントを要約して保存（要 Anthropic API の認証。1件あたり数十〜百数十円） |
+| `uv run etl export-fx --stocks <fx_invester の deploy/stocks.json> --out <deploy/corp_events.json>` | fx_invester（株の CFD を paper で動かすボット）に、日本の個別株の公開買付・大量保有報告を JSON で書き出す。fx_invester は他社による公開買付の期間中は新規を見送り、それ以外は通知する（`--codes 7203_JP,...` でも指定できる。既定は直近400日分） |
 | `uv run etl daily` | 日次更新をまとめて実行（法人番号差分・落札差分・EDINET コード・EDINET 書類一覧と XBRL） |
 
 初回は `migrate` → `nta full` → `procurement full` → `edinet codes` → `gbiz` → `edinet docs` → `edinet facts` の順に実行し、以降は `daily` を毎日（少なくとも月1回）実行してください。法人番号の差分は直近40営業日分しか公開されないため、間が空いたら `nta full` からやり直します。gBizINFO は全件スナップショットなので、`gbiz` を週1〜月1回程度実行すれば十分です。
