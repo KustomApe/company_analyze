@@ -23,8 +23,10 @@ app = FastAPI(title="company-analyze")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 from .subsidies import router as subsidies_router  # noqa: E402
+from .watchlist import router as watchlist_router  # noqa: E402
 
 app.include_router(subsidies_router)
+app.include_router(watchlist_router)
 
 
 def _conn() -> psycopg.Connection:
@@ -265,6 +267,7 @@ def stats():
 @app.get("/c/{cn}")
 @app.get("/subsidies")
 @app.get("/subsidies/{sub_id}")
+@app.get("/watchlist")
 def index(cn: str | None = None, sub_id: str | None = None):
     return FileResponse(STATIC / "index.html")
 

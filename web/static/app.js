@@ -3,6 +3,7 @@ const app = document.getElementById("app");
 
 import { PREFS, esc, num, fmtInt, fmtDate, safeUrl, fmtYen, fmtMillion, fmtPct, api, navigate } from "./util.js";
 import { renderSubsidies, renderSubsidy, renderGuide, renderCompanySubsidies } from "./subsidies.js";
+import { renderWatchlist, wireWatchButton, updateWatchBadge } from "./watchlist.js";
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-link]");
@@ -28,9 +29,11 @@ function route() {
   document.body.classList.toggle("home", path === "/" && !params.get("q"));
   document.querySelectorAll(".nav a").forEach((a) => {
     const h = a.getAttribute("href");
-    a.classList.toggle("active", h === "/subsidies/guide" ? path === h : path.startsWith("/subsidies") && path !== "/subsidies/guide");
+    a.classList.toggle("active", h === "/subsidies/guide" ? path === h : h === "/watchlist" ? path === h : path.startsWith("/subsidies") && path !== "/subsidies/guide");
   });
   window.scrollTo(0, 0);
+  updateWatchBadge();
+  if (path === "/watchlist") return renderWatchlist(app);
   if (m) return renderCompany(m[1]);
   if (path === "/subsidies/guide") return renderGuide(app);
   const sm = path.match(/^\/subsidies\/([A-Za-z0-9]+)$/);
@@ -232,6 +235,7 @@ async function renderCompany(cn) {
   app.innerHTML = `
     <div class="c-head">
       <h1>${esc(c.name)}${badges}</h1>
+      <button id="watch" class="watch-btn">＋ ウォッチリストに追加</button>
       <div class="c-sub">
         <span>法人番号 <span class="mono">${c.corporate_number}</span> <button id="copy" style="padding:0 8px;font-size:12px">コピー</button></span>
         ${c.name_kana ? `<span>${esc(c.name_kana)}</span>` : ""}
@@ -250,6 +254,7 @@ async function renderCompany(cn) {
     document.querySelector(a.getAttribute("href")).scrollIntoView({ behavior: "smooth" });
   }));
   wireFinancials(ed.metrics);
+  wireWatchButton(document.getElementById("watch"), c.corporate_number);
   renderCompanySubsidies(document.getElementById("subsidy-match-body"), c);
 }
 
