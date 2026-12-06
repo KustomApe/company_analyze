@@ -64,6 +64,10 @@ def main() -> None:
     p_fx.add_argument("--codes", help="銘柄コードをカンマ区切りで（例: 7203_JP,6758_JP）。--stocks と併用可")
     p_fx.add_argument("--out", type=Path, required=True, help="書き出し先（fx_invester の deploy/corp_events.json）")
     p_fx.add_argument("--days", type=int, default=400, help="さかのぼる日数（既定 400）")
+    p_fx.add_argument("--earnings-out", type=Path,
+                      help="fx_invester の deploy/earnings.json。日本株の行を JPX の決算発表予定日で書き直す（ほかの行は残す）")
+
+    sub.add_parser("jpx-earnings", help="JPX の決算発表予定日の一覧を取り込む")
 
     sub.add_parser("daily", help="日次更新をまとめて実行（法人番号差分・落札差分・EDINET・jGrants）")
 
@@ -97,6 +101,10 @@ def main() -> None:
         from . import watchlist
 
         watchlist.digest(args.days)
+    elif args.cmd == "jpx-earnings":
+        from . import jpx
+
+        jpx.sync()
     elif args.cmd == "export-fx":
         from . import export_fx
 
@@ -104,7 +112,7 @@ def main() -> None:
         codes += [c.strip() for c in (args.codes or "").split(",") if c.strip() and c.strip() not in codes]
         if not codes:
             p.error("export-fx: --stocks か --codes で銘柄を指定してください")
-        export_fx.export(args.out, codes, args.days)
+        export_fx.export(args.out, codes, args.days, args.earnings_out)
     elif args.cmd == "daily":
         nta.sync_diffs()
         procurement.sync_diff()
@@ -112,7 +120,9 @@ def main() -> None:
         edinet.sync_documents()
         edinet.sync_facts(EDINET_FACT_TYPES)
         jgrants.sync()
-        from . import watchlist
+        from . import jpx, watchlist
+
+        jpx.sync()
 
         print()
         watchlist.digest(days=3)

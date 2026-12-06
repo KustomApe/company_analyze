@@ -33,7 +33,8 @@ uv run etl migrate          # DB 作成とスキーマ適用
 | `uv run etl watch [--days N]` | ウォッチリストの会社に起きた出来事（商号・所在地の変更、閉鎖・合併、開示書類、他社の大量保有報告・公開買付、業績悪化）を表示（`etl daily` の最後にも直近3日分を表示） |
 | `uv run etl jgrants-ai [ID...] [--limit N]` | 公募要領（PDF）を Claude（Opus 5.5）で読み、審査項目・加点項目・対象経費・採択のポイントを要約して保存（要 Anthropic API の認証。1件あたり数十〜百数十円） |
 | `uv run etl export-fx --stocks <fx_invester の deploy/stocks.json> --out <deploy/corp_events.json>` | fx_invester（株の CFD を paper で動かすボット）に、日本の個別株の公開買付・大量保有報告を JSON で書き出す。fx_invester は他社による公開買付の期間中は新規を見送り、それ以外は通知する（`--codes 7203_JP,...` でも指定できる。既定は直近400日分） |
-| `uv run etl daily` | 日次更新をまとめて実行（法人番号差分・落札差分・EDINET コード・EDINET 書類一覧と XBRL） |
+| `uv run etl jpx-earnings` | JPX の決算発表予定日の一覧（公表中の月の分）を `earnings_schedule` に取り込む（公表中の分しか置かれないので、毎日取り込んで貯める） |
+| `uv run etl daily` | 日次更新をまとめて実行（法人番号差分・落札差分・EDINET コード・EDINET 書類一覧と XBRL・jGrants・JPX 決算発表予定日） |
 
 初回は `migrate` → `nta full` → `procurement full` → `edinet codes` → `gbiz` → `edinet docs` → `edinet facts` の順に実行し、以降は `daily` を毎日（少なくとも月1回）実行してください。法人番号の差分は直近40営業日分しか公開されないため、間が空いたら `nta full` からやり直します。gBizINFO は全件スナップショットなので、`gbiz` を週1〜月1回程度実行すれば十分です。
 
@@ -81,6 +82,7 @@ uv run web   # http://127.0.0.1:8000
 | `gbiz_certifications` / `gbiz_commendations` / `gbiz_subsidies` / `gbiz_procurements` | 届出・認定 / 表彰 / 補助金 / 調達（受注実績） |
 | `gbiz_patents` | 特許・意匠・商標（分類・出願日・名称） |
 | `gbiz_financials` | 財務（有価証券報告書の5期分。`periods_ago` = 何期前か） |
+| `earnings_schedule` | JPX の決算発表予定日（証券コード4桁・決算期末・種別ごと。予定日が変われば新しい方で上書き） |
 | `gbiz_workplace` | 職場情報（平均勤続年数・女性管理職・育休など） |
 | `edinet_documents` | EDINET の提出書類一覧（有報・臨時報告書・大量保有報告書など全種類） |
 | `edinet_facts` / `edinet_elements` | 書類の XBRL の値（テキストブロック以外）と要素名の日本語ラベル |
