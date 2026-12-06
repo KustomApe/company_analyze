@@ -84,15 +84,45 @@ def build(conn, codes: list[str], days: int = 400, today: date | None = None) ->
     }
 
 
-def export(out: Path, codes: list[str], days: int = 400) -> dict:
+def build_earnings(conn, codes: list[str], current: dict | None = None, days: int = 200,
+                   today: date | None = None) -> dict:
+    """fx_invester の deploy/earnings.json の中身。codes（日本株）の行だけを JPX の決算発表予定日で置き換え、
+    ほかの銘柄（米国株など手で書いた行）はそのまま残す。日付は過去 days 日の分も残す（発表の間隔を見るため）。"""
+    from . import jpx
+
+    today = today or datetime.now(JST).date()
+    doc = dict(current or {})
+    earnings = dict(doc.get("earnings") or {})
+    by4 = {c.split("_", 1)[0]: c for c in codes}
+    for code4, items in jpx.upcoming(conn, list(by4), today - timedelta(days=days)).items():
+        if not items and earnings.get(by4[code4]):
+            continue                      # JPX にまだ無いときは、いまの行（手で書いた日付など）を消さない
+        earnings[by4[code4]] = [{"date": i["date"].isoformat(),
+                                 "note": f"{i['period']}（{i['fiscal_year_end']:%Y/%m} 期）・JPX"} for i in items]
+    doc.setdefault("_comment", "株の決算発表日。銘柄は stocks.json の code、日付は取引所の現地の日付 YYYY-MM-DD")
+    doc["_comment_jp"] = ("日本株の行は company_analyze の `etl export-fx --earnings-out` が JPX の決算発表予定日から"
+                          "書き直す（手で直さない）。米国株などほかの行は手で持つ")
+    doc["jp_generated_at"] = datetime.now(JST).isoformat(timespec="seconds")
+    doc["earnings"] = earnings
+    return doc
+
+
+def _write(path: Path, doc: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def export(out: Path, codes: list[str], days: int = 400, earnings_out: Path | None = None) -> dict:
     from .db import connect
 
     with connect() as conn:
         doc = build(conn, codes, days)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(out.suffix + ".tmp")
-    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(out)
+        if earnings_out is not None:
+            current = json.loads(earnings_out.read_text(encoding="utf-8")) if earnings_out.exists() else {}
+            edoc = build_earnings(conn, codes, current)
+    _write(out, doc)
     n = sum(len(v) for v in doc["events"].values())
     print(f"{out} に書き出しました（{len(codes)} 銘柄・{doc['since']} 以降の書類 {n} 件）")
     for c, evs in doc["events"].items():
@@ -100,6 +130,13 @@ def export(out: Path, codes: list[str], days: int = 400) -> dict:
         lh = [e for e in evs if e["kind"].startswith("large_holding")]
         if evs:
             print(f"  {c}: 公開買付の書類 {len(tob)} 件・大量保有報告 {len(lh)} 件（最新 {evs[-1]['date']} {evs[-1]['title']}）")
+    if earnings_out is not None:
+        _write(earnings_out, edoc)
+        today = datetime.now(JST).date().isoformat()
+        print(f"{earnings_out} の日本株の決算発表日を書き直しました")
+        for c in codes:
+            nxt = [e["date"] for e in edoc["earnings"].get(c, []) if e["date"] >= today]
+            print(f"  {c}: 次の発表 {nxt[0] if nxt else '未公表（JPX の一覧にまだ無い）'}")
     if doc["missing"]:
         print(f"  ! EDINET コードリストに無い銘柄: {', '.join(doc['missing'])}（`etl edinet codes` を確認）")
     return doc
